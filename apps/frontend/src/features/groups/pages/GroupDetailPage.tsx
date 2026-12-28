@@ -1092,6 +1092,149 @@ function StatCard({ label, value, variant, className = '' }: { label: string; va
   );
 }
 
+function GroupAnalysis({ expenses }: { expenses: Expense[] }) {
+  const chartColors = ['#0d9488', '#6366f1', '#f59e0b', '#ec4899', '#3b82f6', '#8b5cf6'];
+  const categoryTotals = new Map<ExpenseCategory, number>();
+  const memberTotals = new Map<string, { name: string; avatarUrl?: string; amount: number }>();
+
+  expenses.forEach((expense) => {
+    categoryTotals.set(expense.category, (categoryTotals.get(expense.category) ?? 0) + Number(expense.amount));
+    const payer = memberTotals.get(expense.paidById) ?? {
+      name: expense.paidBy?.name ?? 'Unknown',
+      avatarUrl: expense.paidBy?.avatarUrl,
+      amount: 0,
+    };
+    payer.amount += Number(expense.amount);
+    memberTotals.set(expense.paidById, payer);
+  });
+
+  const totalSpend = expenses.reduce((sum, expense) => sum + Number(expense.amount), 0);
+  const categories = [...categoryTotals.entries()]
+    .map(([category, amount]) => ({ category, amount }))
+    .sort((a, b) => b.amount - a.amount);
+  const visibleCategories = categories.slice(0, 5);
+  if (categories.length > 5) {
+    visibleCategories.push({
+      category: 'MISCELLANEOUS',
+      amount: categories.slice(5).reduce((sum, item) => sum + item.amount, 0),
+    });
+  }
+  const membersBySpend = [...memberTotals.entries()]
+    .map(([id, member]) => ({ id, ...member }))
+    .sort((a, b) => b.amount - a.amount);
+
+  const dayKey = (date: Date) => `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
+  const latestExpenseDate = expenses.reduce<Date | null>((latest, expense) => {
+    const date = new Date(expense.date);
+    return !latest || date > latest ? date : latest;
+  }, null);
+  const trendEnd = latestExpenseDate ?? new Date();
+  const dailyTrend = Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(trendEnd);
+    date.setDate(date.getDate() - (6 - index));
+    const key = dayKey(date);
+    const amount = expenses.reduce((sum, expense) =>
+      dayKey(new Date(expense.date)) === key ? sum + Number(expense.amount) : sum, 0);
+    return { date, amount };
+  });
+  const highestDaySpend = Math.max(...dailyTrend.map((day) => day.amount), 0);
+  const topTransactions = [...expenses].sort((a, b) => Number(b.amount) - Number(a.amount)).slice(0, 5);
+
+  if (expenses.length === 0) {
+    return <div className="rounded-2xl border border-gray-100 bg-white p-8 text-center text-sm text-gray-500">Add expenses to see group analysis.</div>;
+  }
+
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+      <section className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm">
+        <h2 className="text-sm font-bold text-gray-900">Category wise spend</h2>
+        <div className="mt-3 flex items-center gap-3">
+          <svg viewBox="0 0 120 120" className="w-32 h-32 shrink-0" role="img" aria-label="Category spending pie chart">
+            {visibleCategories.map((item, index) => {
+              const circumference = 2 * Math.PI * 42;
+              const segmentLength = totalSpend > 0 ? (item.amount / totalSpend) * circumference : 0;
+              const offset = visibleCategories.slice(0, index).reduce((sum, previous) => sum + (previous.amount / totalSpend) * circumference, 0);
+              return (
+                <circle
+                  key={`${item.category}-${index}`}
+                  cx="60" cy="60" r="42" fill="none"
+                  stroke={chartColors[index % chartColors.length]}
+                  strokeWidth="24"
+                  strokeDasharray={`${segmentLength} ${circumference - segmentLength}`}
+                  strokeDashoffset={-offset}
+                  transform="rotate(-90 60 60)"
+                />
+              );
+            })}
+            <text x="60" y="57" textAnchor="middle" className="fill-gray-400" fontSize="7">TOTAL</text>
+            <text x="60" y="68" textAnchor="middle" className="fill-gray-900" fontSize="9" fontWeight="700">{formatCurrency(totalSpend)}</text>
+          </svg>
+          <div className="flex-1 min-w-0 flex flex-col gap-1.5">
+            {visibleCategories.map((item, index) => (
+              <div key={`${item.category}-${index}`} className="flex items-center gap-1.5 min-w-0">
+                <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: chartColors[index % chartColors.length] }} />
+                <span className="text-[10px] text-gray-600 truncate flex-1">{categories.length > 5 && index === 5 ? 'Other' : fmtLabel(item.category)}</span>
+                <span className="text-[10px] font-semibold text-gray-800 tabular-nums shrink-0">{formatCurrency(item.amount)}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm">
+        <h2 className="text-sm font-bold text-gray-900">Paid by each member</h2>
+        <div className="mt-3 flex flex-col gap-3">
+          {membersBySpend.map((member, index) => (
+            <div key={member.id} className="flex items-center gap-2">
+              <Avatar name={member.name} src={member.avatarUrl} size="xs" />
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-medium text-gray-700 truncate">{member.name}</span>
+                  <span className="text-xs font-semibold text-gray-900 tabular-nums shrink-0">{formatCurrency(member.amount)}</span>
+                </div>
+                <div className="mt-1 h-1.5 rounded-full bg-gray-100 overflow-hidden">
+                  <div className="h-full rounded-full" style={{ width: `${totalSpend > 0 ? (member.amount / totalSpend) * 100 : 0}%`, backgroundColor: chartColors[index % chartColors.length] }} />
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm">
+        <h2 className="text-sm font-bold text-gray-900">Daily spend trend <span className="font-normal text-gray-400">(7 days)</span></h2>
+        <div className="mt-4 grid grid-cols-7 gap-1.5">
+          {dailyTrend.map(({ date, amount }) => (
+            <div key={dayKey(date)} className="flex flex-col items-center gap-1 min-w-0">
+              <span className="w-full text-center text-[9px] text-gray-400 truncate" title={formatCurrency(amount)}>{amount > 0 ? formatCurrency(amount) : '—'}</span>
+              <div className="h-24 w-full flex items-end justify-center">
+                <div className={`w-full max-w-6 rounded-t-md ${amount > 0 ? 'bg-teal-500' : 'bg-gray-100'}`} style={{ height: amount > 0 && highestDaySpend > 0 ? `${Math.max((amount / highestDaySpend) * 100, 5)}%` : '3px' }} />
+              </div>
+              <span className="text-[9px] font-medium text-gray-500">{date.toLocaleDateString('en-IN', { weekday: 'short' })}</span>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm">
+        <h2 className="text-sm font-bold text-gray-900">Top 5 transactions</h2>
+        <div className="mt-2 divide-y divide-gray-100">
+          {topTransactions.map((expense) => (
+            <div key={expense.id} className="flex items-center gap-2 py-2.5">
+              <CategoryIcon category={expense.category} size="sm" />
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-semibold text-gray-800 truncate">{expense.description}</p>
+                <p className="text-[10px] text-gray-400 truncate">{expense.paidBy?.name ?? 'Unknown'} · {new Date(expense.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</p>
+              </div>
+              <span className="text-xs font-bold text-gray-900 tabular-nums shrink-0">{formatCurrency(Number(expense.amount))}</span>
+            </div>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}
+
 // ─── Cover gradient ───────────────────────────────────────────────────────────
 const COVER_GRADIENTS = [
   'from-blue-400 to-cyan-600',
@@ -1119,6 +1262,7 @@ export default function GroupDetailPage() {
   const [showSimplified,   setShowSimplified]   = useState(false);
   const [showEdit,         setShowEdit]         = useState(false);
   const [selectedExpense,  setSelectedExpense]  = useState<Expense | null>(null);
+  const [activeGroupTab,   setActiveGroupTab]   = useState<'expenses' | 'analysis'>('expenses');
 
   useEffect(() => {
     joinGroupRoom(groupId);
@@ -1340,16 +1484,18 @@ export default function GroupDetailPage() {
           <button
             type="button"
             role="tab"
-            aria-selected="true"
-            className="-mb-px border-b-2 border-teal-600 py-3 text-sm sm:text-base font-semibold text-teal-700"
+            aria-selected={activeGroupTab === 'expenses'}
+            onClick={() => setActiveGroupTab('expenses')}
+            className={`py-3 text-sm sm:text-base ${activeGroupTab === 'expenses' ? '-mb-px border-b-2 border-teal-600 font-semibold text-teal-700' : 'font-medium text-gray-500'}`}
           >
             Expenses
           </button>
           <button
             type="button"
             role="tab"
-            aria-selected="false"
-            className="py-3 text-sm sm:text-base font-medium text-gray-500"
+            aria-selected={activeGroupTab === 'analysis'}
+            onClick={() => setActiveGroupTab('analysis')}
+            className={`py-3 text-sm sm:text-base ${activeGroupTab === 'analysis' ? '-mb-px border-b-2 border-teal-600 font-semibold text-teal-700' : 'font-medium text-gray-500'}`}
           >
             Analysis
           </button>
@@ -1363,7 +1509,10 @@ export default function GroupDetailPage() {
           </button>
         </div>
 
-        {/* ── Expenses ── */}
+        {activeGroupTab === 'analysis' ? (
+          <GroupAnalysis expenses={expenses} />
+        ) : (
+        /* ── Expenses ── */
         <div>
           <div className="flex items-center justify-between mb-0.5">
             <h2 className="text-base font-bold text-gray-900">
@@ -1481,6 +1630,7 @@ export default function GroupDetailPage() {
             );
           })()}
         </div>
+        )}
 
       </div>
     </>
