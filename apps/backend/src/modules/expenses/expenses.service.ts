@@ -113,7 +113,7 @@ export class ExpensesService {
         where,
         include: {
           paidBy: { select: { id: true, name: true, avatarUrl: true } },
-          splits: { include: { user: { select: { id: true, name: true } } } },
+          splits: { include: { user: { select: { id: true, name: true, avatarUrl: true } } } },
         },
         orderBy: { date: 'desc' },
         skip:  (filters.page - 1) * filters.limit,
@@ -130,7 +130,7 @@ export class ExpensesService {
       where:   { id: expenseId },
       include: {
         paidBy: { select: { id: true, name: true, avatarUrl: true } },
-        splits: { include: { user: { select: { id: true, name: true } } } },
+        splits: { include: { user: { select: { id: true, name: true, avatarUrl: true } } } },
         group:  { select: { id: true, name: true } },
       },
     });

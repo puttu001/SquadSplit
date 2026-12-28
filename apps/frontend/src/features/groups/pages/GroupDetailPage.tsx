@@ -11,7 +11,7 @@ import { formatCurrency } from '@utils/currency';
 import { formatDateInput } from '@utils/date';
 import { joinGroupRoom, leaveGroupRoom } from '@hooks/useSocket';
 import { useAuthStore }  from '@store/auth.store';
-import type { ExpenseCategory } from '@/types';
+import type { Expense, ExpenseCategory } from '@/types';
 
 // ─── Category config ──────────────────────────────────────────────────────────
 const CAT: Record<ExpenseCategory, { bg: string; color: string; path: string }> = {
@@ -353,6 +353,172 @@ function AddExpenseModal({
             )}
           </button>
         </div>
+
+      </div>
+    </div>
+  );
+}
+
+function ExpenseDetailsModal({ expense, onClose, onUpdated }: {
+  expense: Expense | null;
+  onClose: () => void;
+  onUpdated: (changes: Partial<Expense>) => void;
+}) {
+  const queryClient = useQueryClient();
+  const [isEditing, setIsEditing] = useState(false);
+  const [description, setDescription] = useState('');
+  const [category, setCategory] = useState<ExpenseCategory>('MISCELLANEOUS');
+  const [date, setDate] = useState('');
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!expense) return;
+    setDescription(expense.description);
+    setCategory(expense.category);
+    setDate(formatDateInput(new Date(expense.date)));
+    setIsEditing(false);
+    setError('');
+  }, [expense]);
+
+  const updateExpense = useMutation({
+    mutationFn: ({ expenseId, ...body }: { expenseId: string; groupId: string; description: string; category: ExpenseCategory; date: string }) =>
+      expensesApi.update(expenseId, body),
+    onSuccess: (_data, changes) => {
+      queryClient.invalidateQueries({ queryKey: ['expenses', changes.groupId] });
+      onUpdated({ description: changes.description, category: changes.category, date: changes.date });
+      setIsEditing(false);
+      toast.success('Expense updated');
+    },
+    onError: (err: any) => toast.error(err?.response?.data?.message ?? 'Failed to update expense'),
+  });
+
+  if (!expense) return null;
+
+  const displayedCategory = isEditing ? category : expense.category;
+  const categoryStyle = CAT[displayedCategory] ?? CAT.MISCELLANEOUS;
+  const dateLabel = new Date(expense.date).toLocaleDateString('en-IN', {
+    day: 'numeric', month: 'long', year: 'numeric',
+  });
+
+  function submitEdit() {
+    if (!expense) return;
+    if (!description.trim()) {
+      setError('Description is required');
+      return;
+    }
+    updateExpense.mutate({ expenseId: expense.id, groupId: expense.groupId, description: description.trim(), category, date });
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4">
+      <button type="button" aria-label="Close expense details" className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
+      <div role="dialog" aria-modal="true" aria-labelledby="expense-details-title" className="relative z-10 w-full sm:max-w-md max-h-[85vh] overflow-y-auto bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl">
+        <div className="p-4 border-b border-gray-100">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className={`w-6 h-6 rounded-full ${categoryStyle.bg} ${categoryStyle.color} flex items-center justify-center shrink-0`}>
+                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d={categoryStyle.path} />
+                </svg>
+              </span>
+              <p className="text-[10px] font-semibold text-gray-500 uppercase tracking-wide truncate">{fmtLabel(displayedCategory)}</p>
+            </div>
+            <div className="flex items-center gap-1 shrink-0">
+              {!isEditing && <button type="button" onClick={() => setIsEditing(true)} title="Edit expense" aria-label="Edit expense" className="w-8 h-8 rounded-full border border-gray-200 bg-white text-gray-500 hover:bg-gray-50 flex items-center justify-center">
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M15.232 5.232l3.536 3.536M4 20l4.5-1 10.268-10.268a2.5 2.5 0 00-3.536-3.536L4.964 15.464 4 20z" />
+                </svg>
+              </button>}
+              {!isEditing && <button type="button" disabled title="Delete is not available yet" aria-label="Delete expense (not available yet)" className="w-8 h-8 rounded-full border border-red-100 bg-red-50 text-red-300 flex items-center justify-center cursor-not-allowed">
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M4 7h16M10 11v6m4-6v6M5 7l1 13h12l1-13M9 7V4h6v3" />
+                </svg>
+              </button>}
+              <button type="button" onClick={onClose} aria-label="Close" className="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center">
+                <svg className="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+          </div>
+          {!isEditing && <h2 id="expense-details-title" className="mt-2 text-base font-bold text-gray-900 break-words">{expense.description}</h2>}
+        </div>
+
+        <div className="p-4 flex flex-col gap-3">
+          {isEditing ? (
+            <>
+              <label className="flex flex-col gap-1 text-xs font-semibold text-gray-500">
+                Description
+                <input value={description} onChange={(event) => { setDescription(event.target.value); setError(''); }} maxLength={200} className="px-3 py-2.5 rounded-xl border border-gray-200 text-sm font-normal text-gray-900 focus:outline-none focus:ring-2 focus:ring-teal-500" />
+              </label>
+              {error && <p className="text-xs text-red-500">{error}</p>}
+              <label className="flex flex-col gap-1 text-xs font-semibold text-gray-500">
+                Category
+                <select value={category} onChange={(event) => setCategory(event.target.value as ExpenseCategory)} className="px-3 py-2.5 rounded-xl border border-gray-200 text-sm font-normal text-gray-700 focus:outline-none focus:ring-2 focus:ring-teal-500">
+                  {CATS.map((item) => <option key={item} value={item}>{fmtLabel(item)}</option>)}
+                </select>
+              </label>
+              <label className="flex flex-col gap-1 text-xs font-semibold text-gray-500">
+                Date
+                <input type="date" value={date} onChange={(event) => setDate(event.target.value)} className="px-3 py-2.5 rounded-xl border border-gray-200 text-sm font-normal text-gray-700 focus:outline-none focus:ring-2 focus:ring-teal-500" />
+              </label>
+            </>
+          ) : (
+            <>
+          <div className="rounded-xl bg-gray-50 p-3">
+            <p className="text-xs font-medium text-gray-500">Total amount</p>
+            <p className="mt-1 text-2xl font-bold text-gray-900 tabular-nums">{formatCurrency(Number(expense.amount))}</p>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 text-sm">
+            <div>
+              <p className="text-xs text-gray-400">Paid by</p>
+              <p className="mt-0.5 font-medium text-gray-800 truncate">{expense.paidBy?.name ?? 'Unknown'}</p>
+            </div>
+            <div>
+              <p className="text-xs text-gray-400">Date</p>
+              <p className="mt-0.5 font-medium text-gray-800">{dateLabel}</p>
+            </div>
+            {expense.customTag && (
+              <div>
+                <p className="text-xs text-gray-400">Tag</p>
+                <p className="mt-0.5 font-medium text-gray-800">{expense.customTag}</p>
+              </div>
+            )}
+          </div>
+
+          {expense.notes && (
+            <div>
+              <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Notes</h3>
+              <p className="mt-1 text-sm text-gray-700 whitespace-pre-wrap">{expense.notes}</p>
+            </div>
+          )}
+
+          <div>
+            <h3 className="text-sm font-semibold text-gray-800 mb-2">Split breakdown</h3>
+            <div className="flex flex-col divide-y divide-gray-100">
+              {expense.splits.map((split) => (
+                <div key={split.id} className="flex items-center justify-between gap-3 py-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Avatar name={split.user.name} src={split.user.avatarUrl} size="xs" />
+                    <span className="text-sm text-gray-700 truncate">{split.user.name}</span>
+                  </div>
+                  <span className="text-sm font-semibold text-gray-800 tabular-nums shrink-0">{formatCurrency(Number(split.amount))}</span>
+                </div>
+              ))}
+              {expense.splits.length === 0 && <p className="text-sm text-gray-400">No split details available.</p>}
+            </div>
+          </div>
+            </>
+          )}
+        </div>
+
+        {isEditing && (
+          <div className="flex gap-3 px-4 pb-4">
+            <button type="button" onClick={() => { setIsEditing(false); setError(''); }} className="flex-1 py-2.5 rounded-xl border border-gray-200 text-sm font-semibold text-gray-700 hover:bg-gray-50">Cancel</button>
+            <button type="button" onClick={submitEdit} disabled={updateExpense.isPending} className="flex-1 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-sm font-semibold text-white disabled:opacity-60">{updateExpense.isPending ? 'Saving…' : 'Save changes'}</button>
+          </div>
+        )}
 
       </div>
     </div>
@@ -904,21 +1070,23 @@ function SimplifiedViewModal({
 // ─── Compact stat card ────────────────────────────────────────────────────────
 function StatCard({ label, value, variant, className = '' }: { label: string; value: string; variant: 'neutral' | 'owe' | 'owed'; className?: string }) {
   const cfg = {
-    neutral: { icon: 'bg-violet-50', color: 'text-violet-500', val: 'text-gray-900',   path: 'M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z' },
-    owe:     { icon: 'bg-red-50',    color: 'text-red-500',    val: 'text-red-500',    path: 'M7 17L17 7M17 7H7M17 7v10' },
-    owed:    { icon: 'bg-green-50',  color: 'text-green-500',  val: 'text-green-600',  path: 'M17 7L7 17M7 17h10M7 17V7' },
+    neutral: { val: 'text-gray-900', icon: '' },
+    owe:     { val: 'text-red-500', icon: 'M7 17L17 7M17 7H7M17 7v10' },
+    owed:    { val: 'text-green-600', icon: 'M17 7L7 17M7 17h10M7 17V7' },
   }[variant];
 
   return (
-    <div className={`bg-white rounded-xl border border-gray-100 shadow-sm p-3 flex items-center gap-2.5 ${className}`}>
-      <div className={`w-8 h-8 ${cfg.icon} rounded-full flex items-center justify-center shrink-0`}>
-        <svg className={`w-4 h-4 ${cfg.color}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d={cfg.path} />
-        </svg>
-      </div>
-      <div className="min-w-0">
-        <p className="text-[10px] text-gray-500 font-medium leading-tight">{label}</p>
-        <p className={`text-sm font-bold tabular-nums truncate leading-tight mt-0.5 ${cfg.val}`}>{value}</p>
+    <div className={`min-w-0 bg-white rounded-xl border border-gray-100 shadow-sm p-2.5 sm:p-4 flex flex-col items-start gap-1 ${className}`}>
+      <div className="min-w-0 w-full">
+        <p className="text-[10px] sm:text-sm text-gray-500 font-medium leading-tight text-center truncate">{label}</p>
+        <div className={`flex items-center justify-center gap-1 text-xs sm:text-lg font-bold tabular-nums leading-tight mt-1 ${cfg.val}`}>
+          {cfg.icon && (
+            <svg className="w-3 h-3 sm:w-4 sm:h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d={cfg.icon} />
+            </svg>
+          )}
+          <span className="truncate">{value}</span>
+        </div>
       </div>
     </div>
   );
@@ -950,6 +1118,7 @@ export default function GroupDetailPage() {
   const [showMore,         setShowMore]         = useState(false);
   const [showSimplified,   setShowSimplified]   = useState(false);
   const [showEdit,         setShowEdit]         = useState(false);
+  const [selectedExpense,  setSelectedExpense]  = useState<Expense | null>(null);
 
   useEffect(() => {
     joinGroupRoom(groupId);
@@ -1039,8 +1208,6 @@ export default function GroupDetailPage() {
   const members         = group.members;
   const isAdmin         = members.find((m) => m.userId === currentUserId)?.role === 'ADMIN';
   const isSettled       = group.isSettled ?? false;
-  const emojiMatch      = group.name.match(/\p{Emoji_Presentation}|\p{Extended_Pictographic}/u);
-  const emoji           = emojiMatch?.[0] ?? '';
   const gradient        = groupGradient(group.id);
   const groupTotalSpend = expenses.reduce((s, e) => s + Number(e.amount), 0);
   const yourTotalSpend  = expenses.filter((e) => e.paidById === currentUserId).reduce((s, e) => s + Number(e.amount), 0);
@@ -1055,8 +1222,13 @@ export default function GroupDetailPage() {
       <SimplifiedViewModal open={showSimplified} onClose={() => setShowSimplified(false)}  balancesData={balancesData} members={members} currentUserId={currentUserId} />
       <MoreOptionsModal   open={showMore}        onClose={() => setShowMore(false)}        isAdmin={isAdmin} isSettled={isSettled} onLeave={() => leaveGroup.mutate()} onArchive={() => archiveGroup.mutate()} onEdit={() => { setShowMore(false); setShowEdit(true); }} onToggleSettle={() => toggleSettle.mutate()} />
       <EditGroupModal     open={showEdit}        onClose={() => setShowEdit(false)}        group={group} />
+      <ExpenseDetailsModal
+        expense={selectedExpense}
+        onClose={() => setSelectedExpense(null)}
+        onUpdated={(changes) => setSelectedExpense((current) => current ? { ...current, ...changes } : current)}
+      />
 
-      <div className="max-w-6xl mx-auto flex flex-col gap-4">
+      <div className="max-w-6xl mx-auto flex flex-col gap-3 sm:gap-4">
 
         {/* ── Back link (desktop) ── */}
         <Link
@@ -1070,26 +1242,21 @@ export default function GroupDetailPage() {
         </Link>
 
         {/* ── Group header card ── */}
-        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
+        <div className={`relative isolate overflow-hidden rounded-2xl border border-gray-200 shadow-sm p-4 sm:p-5 bg-gradient-to-br ${gradient}`}>
+          {group.imageUrl && <img src={group.imageUrl} alt="" className="absolute inset-0 z-0 w-full h-full object-cover" />}
+          <div className="absolute inset-0 z-10 bg-gradient-to-r from-gray-950/80 via-gray-900/65 to-gray-900/35" />
+          <div className="relative z-20">
           <div className="flex items-center gap-3">
-            {/* Thumbnail */}
-            <div className={`w-12 h-12 sm:w-16 sm:h-16 rounded-xl bg-gradient-to-br ${gradient} shrink-0 flex items-center justify-center overflow-hidden`}>
-              {group.imageUrl
-                ? <img src={group.imageUrl} alt={group.name} className="w-full h-full object-cover" />
-                : <span className="text-xl sm:text-2xl">{emoji || '🏷️'}</span>
-              }
-            </div>
-
             {/* Info */}
             <div className="flex-1 min-w-0">
               {/* Mobile: back arrow inline */}
               <div className="flex items-center gap-1.5 mb-0.5">
-                <button onClick={() => navigate('/groups')} className="sm:hidden text-gray-400 shrink-0">
+                <button onClick={() => navigate('/groups')} aria-label="Back to groups" className="sm:hidden text-white/80 hover:text-white shrink-0">
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
                   </svg>
                 </button>
-                <h1 className="text-base sm:text-lg font-bold text-gray-900 truncate">{group.name}</h1>
+                <h1 className="text-base sm:text-lg font-bold text-white truncate">{group.name}</h1>
                 <span className={`shrink-0 inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
                   isSettled
                     ? 'bg-green-50 text-green-700 border-green-200'
@@ -1098,14 +1265,14 @@ export default function GroupDetailPage() {
                   {isSettled ? 'Settled' : 'Active'}
                 </span>
               </div>
-              <p className="text-xs text-gray-400 truncate">
+              <p className="text-xs text-white/80 truncate">
                 {members.length} member{members.length !== 1 ? 's' : ''}
                 {group.createdAt && (
                   <> · {new Date(group.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</>
                 )}
               </p>
               {group.description && (
-                <p className="text-xs text-gray-500 mt-0.5 truncate">{group.description}</p>
+                <p className="text-xs text-white/80 mt-0.5 truncate">{group.description}</p>
               )}
             </div>
 
@@ -1113,7 +1280,7 @@ export default function GroupDetailPage() {
             <div className="hidden sm:flex items-center gap-2 shrink-0">
               <button
                 onClick={() => setShowInvite(true)}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-sm font-medium text-gray-700 transition-colors"
+                className="flex items-center gap-1.5 px-3 py-2 rounded-full border border-white/70 bg-black/20 hover:bg-black/35 text-sm font-medium text-white transition-colors"
               >
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
@@ -1122,9 +1289,10 @@ export default function GroupDetailPage() {
               </button>
               <button
                 onClick={() => setShowMore(true)}
-                className="w-9 h-9 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 flex items-center justify-center transition-colors"
+                aria-label="More group options"
+                className="w-10 h-10 rounded-full border-2 border-white/80 bg-black/20 hover:bg-black/35 flex items-center justify-center transition-colors"
               >
-                <svg className="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 12h.01M12 12h.01M19 12h.01M6 12a1 1 0 11-2 0 1 1 0 012 0zm7 0a1 1 0 11-2 0 1 1 0 012 0zm7 0a1 1 0 11-2 0 1 1 0 012 0z" />
                 </svg>
               </button>
@@ -1132,7 +1300,7 @@ export default function GroupDetailPage() {
           </div>
 
           {/* Mobile: quick action bar */}
-          <div className="sm:hidden grid grid-cols-4 gap-1 mt-4 pt-3 border-t border-gray-100">
+          <div className="sm:hidden grid grid-cols-4 gap-1 mt-4 pt-3 border-t border-white/25">
             {[
               { label: 'Invite',     icon: 'M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z',                                                                                                                                            action: () => setShowInvite(true)     },
               { label: 'Simplified', icon: 'M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z',                        action: () => setShowSimplified(true) },
@@ -1142,9 +1310,9 @@ export default function GroupDetailPage() {
               <button
                 key={label}
                 onClick={action}
-                className="flex flex-col items-center gap-1.5 py-1.5 text-gray-600 hover:text-teal-600 transition-colors"
+                className="flex flex-col items-center gap-1.5 py-1.5 text-white/90 hover:text-white transition-colors"
               >
-                <div className="w-9 h-9 bg-gray-100 hover:bg-teal-50 rounded-full flex items-center justify-center transition-colors">
+                <div className="w-10 h-10 bg-black/20 hover:bg-black/35 border-2 border-white/80 rounded-full flex items-center justify-center transition-colors">
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={icon} />
                   </svg>
@@ -1153,23 +1321,51 @@ export default function GroupDetailPage() {
               </button>
             ))}
           </div>
+          </div>
         </div>
 
         {/* ── Stat cards ── */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+        <div className="grid grid-cols-3 gap-2 sm:gap-3">
           <StatCard label="Group Total" value={formatCurrency(groupTotalSpend)} variant="neutral" />
           <StatCard label="Your Spend"  value={formatCurrency(yourTotalSpend)}  variant="neutral" />
           <StatCard
             label={userBalance > 0 ? "You're Owed" : userBalance < 0 ? 'You Owe' : 'All Settled'}
             value={formatCurrency(Math.abs(userBalance))}
             variant={userBalance > 0 ? 'owed' : userBalance < 0 ? 'owe' : 'neutral'}
-            className="col-span-2 sm:col-span-1"
           />
+        </div>
+
+        {/* Group detail tabs */}
+        <div role="tablist" aria-label="Group details" className="-mt-2 grid grid-cols-3 border-b border-gray-200">
+          <button
+            type="button"
+            role="tab"
+            aria-selected="true"
+            className="-mb-px border-b-2 border-teal-600 py-3 text-sm sm:text-base font-semibold text-teal-700"
+          >
+            Expenses
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected="false"
+            className="py-3 text-sm sm:text-base font-medium text-gray-500"
+          >
+            Analysis
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected="false"
+            className="py-3 text-sm sm:text-base font-medium text-gray-500"
+          >
+            Notes
+          </button>
         </div>
 
         {/* ── Expenses ── */}
         <div>
-          <div className="flex items-center justify-between mb-3">
+          <div className="flex items-center justify-between mb-0.5">
             <h2 className="text-base font-bold text-gray-900">
               Expenses{expenses.length > 0 ? ` (${expenses.length})` : ''}
             </h2>
@@ -1204,11 +1400,11 @@ export default function GroupDetailPage() {
               else groups.push({ label, items: [e] });
             }
             return (
-              <div className="flex flex-col gap-3">
+              <div className="flex flex-col gap-2 sm:gap-3">
                 {groups.map((group) => (
                   <div key={group.label} className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
                     {/* Month header */}
-                    <div className="px-4 py-2 bg-gray-50 border-b border-gray-100">
+                    <div className="px-4 py-1.5 bg-gray-50 border-b border-gray-100">
                       <span className="text-xs font-semibold text-gray-400 uppercase tracking-wide">{group.label}</span>
                     </div>
 
@@ -1236,7 +1432,13 @@ export default function GroupDetailPage() {
                         const day   = d.getDate().toString().padStart(2, '0');
 
                         return (
-                          <div key={e.id} className="flex items-center gap-3 px-4 py-3.5 hover:bg-gray-50/60 transition-colors">
+                          <button
+                            key={e.id}
+                            type="button"
+                            aria-label={`View expense details for ${e.description}`}
+                            onClick={() => setSelectedExpense(e)}
+                            className="w-full flex items-center gap-3 px-4 py-3.5 text-left hover:bg-gray-50/60 transition-colors"
+                          >
 
                             {/* Date column */}
                             <div className="flex flex-col items-center w-7 shrink-0 text-center">
@@ -1269,7 +1471,7 @@ export default function GroupDetailPage() {
                               <span className="text-[10px] text-gray-300 shrink-0">not involved</span>
                             )}
 
-                          </div>
+                          </button>
                         );
                       })}
                     </div>
