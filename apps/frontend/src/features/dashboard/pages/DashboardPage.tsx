@@ -41,6 +41,7 @@ function avatarBg(name: string) {
 }
 
 type FilterType = 'unsettled' | 'settled';
+type GroupView = 'grid' | 'list';
 
 // ─── Member avatar stack ──────────────────────────────────────────────────────
 function AvatarStack({ members }: { members: Group['members'] }) {
@@ -86,13 +87,13 @@ function GroupCard({ group, index }: { group: Group; index: number }) {
   return (
     <button
       onClick={() => navigate(`/groups/${group.id}`)}
-      className="group bg-white rounded-2xl shadow-sm shadow-gray-200 border border-gray-100 overflow-hidden hover:shadow-md hover:shadow-gray-200 hover:-translate-y-0.5 transition-all duration-200 text-left w-full"
+      className="group flex flex-col bg-white aspect-square rounded-2xl shadow-sm shadow-gray-200 border border-gray-100 overflow-hidden hover:shadow-md hover:shadow-gray-200 hover:-translate-y-0.5 transition-all duration-200 text-left w-full"
     >
       {/* Cover */}
-      <div className={`relative h-36 bg-gradient-to-br ${gradient} flex items-center justify-center`}>
+      <div className={`relative h-1/2 w-full shrink-0 overflow-hidden bg-gradient-to-br ${gradient} flex items-center justify-center`}>
         {group.imageUrl
           ? <img src={group.imageUrl} alt={group.name} className="absolute inset-0 w-full h-full object-cover" />
-          : <span className="text-5xl select-none">{emoji || '🏷️'}</span>
+          : <span className="text-3xl sm:text-5xl select-none">{emoji || '🏷️'}</span>
         }
         <div className="absolute bottom-3 left-3">
           <AvatarStack members={group.members} />
@@ -100,13 +101,13 @@ function GroupCard({ group, index }: { group: Group; index: number }) {
       </div>
 
       {/* Body */}
-      <div className="px-4 pt-3 pb-4">
-        <h3 className="font-semibold text-gray-900 text-sm truncate">
+      <div className="flex-1 px-2.5 pt-2 pb-2.5 sm:px-4 sm:pt-3 sm:pb-4">
+        <h3 className="font-semibold text-gray-900 text-xs sm:text-sm truncate">
           {nameClean}{emoji ? ` ${emoji}` : ''}
         </h3>
-        <p className="text-xs text-gray-400 mt-0.5">{memberCount} member{memberCount !== 1 ? 's' : ''}</p>
-        <div className="mt-2">
-          <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+        <p className="text-[10px] sm:text-xs text-gray-400 mt-0.5">{memberCount} member{memberCount !== 1 ? 's' : ''}</p>
+        <div className="mt-1 sm:mt-2">
+          <span className={`inline-flex items-center px-1.5 sm:px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-semibold border ${
             group.isSettled
               ? 'bg-green-50 text-green-700 border-green-200'
               : 'bg-red-50 text-red-600 border-red-100'
@@ -114,9 +115,9 @@ function GroupCard({ group, index }: { group: Group; index: number }) {
             {group.isSettled ? 'Settled' : 'Unsettled'}
           </span>
         </div>
-        <div className="mt-3 pt-3 border-t border-gray-100 flex items-center justify-between">
-          <span className="text-xs text-gray-400">View details</span>
-          <svg className="w-4 h-4 text-gray-300 group-hover:text-gray-500 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <div className="hidden sm:flex mt-2 sm:mt-3 pt-2 sm:pt-3 border-t border-gray-100 items-center justify-between">
+          <span className="text-[10px] sm:text-xs text-gray-400">View details</span>
+          <svg className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-gray-300 group-hover:text-gray-500 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
           </svg>
         </div>
@@ -197,6 +198,7 @@ export default function DashboardPage() {
   const user      = useAuthStore((s) => s.user);
   const firstName = user?.name?.split(' ')[0] ?? 'there';
   const [filter, setFilter]           = useState<FilterType>('unsettled');
+  const [groupView, setGroupView]     = useState<GroupView>('grid');
   const [showCreate, setShowCreate]   = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
   const queryClient                   = useQueryClient();
@@ -283,82 +285,88 @@ export default function DashboardPage() {
       {/* ── Your Groups ── */}
       <section>
         {/* Section header */}
-        <div className="flex flex-wrap items-center gap-3 mb-4">
-          <h2 className="text-lg font-bold text-gray-900 mr-2">Your Groups</h2>
+        <div className="mb-3 sm:mb-4">
+          <h2 className="text-lg font-bold text-gray-900 mb-2">Your Groups</h2>
 
-          {/* Filter tabs */}
-          <div className="flex items-center gap-1 bg-gray-100 rounded-xl p-1">
-            {(['unsettled', 'settled'] as FilterType[]).map((f) => (
+          <div className="flex items-center justify-between gap-2">
+            {/* Filter tabs and view toggle stay together on mobile */}
+            <div className="flex items-center gap-1 bg-gray-100 rounded-xl p-1 shrink-0">
+              {(['unsettled', 'settled'] as FilterType[]).map((f) => (
+                <button
+                  key={f}
+                  onClick={() => setFilter(f)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold capitalize transition-all ${
+                    filter === f
+                      ? 'bg-white text-gray-900 shadow-sm'
+                      : 'text-gray-500 hover:text-gray-700'
+                  }`}
+                >
+                  {f}
+                </button>
+              ))}
+            </div>
+
+            {/* Group view toggle */}
+            <div className="flex items-center gap-1 bg-gray-100 rounded-xl p-1 shrink-0" aria-label="Group view">
               <button
-                key={f}
-                onClick={() => setFilter(f)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold capitalize transition-all ${
-                  filter === f
-                    ? 'bg-white text-gray-900 shadow-sm'
-                    : 'text-gray-500 hover:text-gray-700'
-                }`}
+                type="button"
+                onClick={() => setGroupView('grid')}
+                aria-label="Grid view"
+                aria-pressed={groupView === 'grid'}
+                className={`p-2 rounded-lg transition-all ${groupView === 'grid' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
               >
-                {f}
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z" />
+                </svg>
               </button>
-            ))}
+              <button
+                type="button"
+                onClick={() => setGroupView('list')}
+                aria-label="List view"
+                aria-pressed={groupView === 'list'}
+                className={`p-2 rounded-lg transition-all ${groupView === 'list' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
+              >
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />
+                </svg>
+              </button>
+            </div>
           </div>
-
-          <div className="flex-1" />
-
-          {/* New Group button */}
-          <button
-            onClick={() => setShowCreate(true)}
-            className="flex items-center gap-2 bg-teal-600 hover:bg-teal-700 active:bg-teal-800 text-white text-sm font-semibold px-4 py-2.5 rounded-xl transition-colors shadow-sm shadow-teal-600/25"
-          >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 4v16m8-8H4" />
-            </svg>
-            New Group
-          </button>
         </div>
 
-        {/* Desktop: grid cards */}
+        {/* Groups in the selected view */}
         {groupsLoading ? (
-          <div className="hidden sm:grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-            {[1, 2, 3, 4].map((n) => (
-              <div key={n} className="bg-white rounded-2xl border border-gray-100 h-56 animate-pulse">
-                <div className="h-36 bg-gray-100 rounded-t-2xl" />
-                <div className="p-4 flex flex-col gap-2">
-                  <div className="h-4 bg-gray-100 rounded w-3/4" />
-                  <div className="h-3 bg-gray-100 rounded w-1/2" />
+          groupView === 'grid' ? (
+            <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4">
+              {[1, 2, 3, 4].map((n) => (
+                <div key={n} className="bg-white aspect-square sm:aspect-auto sm:h-56 rounded-2xl border border-gray-100 animate-pulse">
+                  <div className="h-16 sm:h-36 bg-gray-100 rounded-t-2xl" />
+                  <div className="p-2.5 sm:p-4 flex flex-col gap-2">
+                    <div className="h-4 bg-gray-100 rounded w-3/4" />
+                    <div className="h-3 bg-gray-100 rounded w-1/2" />
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          ) : (
+            <div className="flex flex-col gap-3">
+              {[1, 2, 3].map((n) => <div key={n} className="h-20 bg-white rounded-2xl border border-gray-100 animate-pulse" />)}
+            </div>
+          )
         ) : filteredGroups.length === 0 ? (
-          <div className="hidden sm:grid">
+          <div className={groupView === 'grid' ? 'grid' : 'flex'}>
             <EmptyGroups filter={filter} />
           </div>
         ) : (
-          <div className="hidden sm:grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-            {filteredGroups.map((g, i) => (
-              <GroupCard key={g.id} group={g} index={i} />
-            ))}
-          </div>
-        )}
-
-        {/* Mobile: list view */}
-        {groupsLoading ? (
-          <div className="sm:hidden flex flex-col gap-3">
-            {[1, 2, 3].map((n) => (
-              <div key={n} className="h-20 bg-white rounded-2xl border border-gray-100 animate-pulse" />
-            ))}
-          </div>
-        ) : filteredGroups.length === 0 ? (
-          <div className="sm:hidden">
-            <EmptyGroups filter={filter} />
-          </div>
-        ) : (
-          <div className="sm:hidden flex flex-col gap-3">
-            {filteredGroups.map((g, i) => (
-              <GroupRow key={g.id} group={g} index={i} />
-            ))}
-          </div>
+          groupView === 'grid' ? (
+            <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4">
+              {filteredGroups.map((g, i) => <GroupCard key={g.id} group={g} index={i} />)}
+            </div>
+          ) : (
+            <div className="flex flex-col gap-3">
+              {filteredGroups.map((g, i) => <GroupRow key={g.id} group={g} index={i} />)}
+            </div>
+          )
         )}
       </section>
     </div>
