@@ -359,18 +359,20 @@ function AddExpenseModal({
   );
 }
 
-function ExpenseDetailsModal({ expense, currentUserId, isAdmin, onClose, onUpdated }: {
+function ExpenseDetailsModal({ expense, currentUserId, isAdmin, onClose, onUpdated, onDeleted }: {
   expense: Expense | null;
   currentUserId: string;
   isAdmin: boolean;
   onClose: () => void;
   onUpdated: (changes: Partial<Expense>) => void;
+  onDeleted: () => void;
 }) {
   const queryClient = useQueryClient();
   const [isEditing, setIsEditing] = useState(false);
   const [description, setDescription] = useState('');
   const [category, setCategory] = useState<ExpenseCategory>('MISCELLANEOUS');
   const [date, setDate] = useState('');
+  const [amount, setAmount] = useState('');
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -378,26 +380,43 @@ function ExpenseDetailsModal({ expense, currentUserId, isAdmin, onClose, onUpdat
     setDescription(expense.description);
     setCategory(expense.category);
     setDate(formatDateInput(new Date(expense.date)));
+    setAmount(String(Number(expense.amount)));
     setIsEditing(false);
     setError('');
   }, [expense]);
 
   const updateExpense = useMutation({
-    mutationFn: ({ expenseId, ...body }: { expenseId: string; groupId: string; description: string; category: ExpenseCategory; date: string }) =>
+    mutationFn: ({ expenseId, ...body }: { expenseId: string; groupId: string; description: string; amount: number; category: ExpenseCategory; date: string }) =>
       expensesApi.update(expenseId, body),
     onSuccess: (_data, changes) => {
       queryClient.invalidateQueries({ queryKey: ['expenses', changes.groupId] });
-      onUpdated({ description: changes.description, category: changes.category, date: changes.date });
+      queryClient.invalidateQueries({ queryKey: ['balances', changes.groupId] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['analytics'] });
+      onUpdated(_data);
       setIsEditing(false);
       toast.success('Expense updated');
     },
     onError: (err: any) => toast.error(err?.response?.data?.message ?? 'Failed to update expense'),
   });
 
+  const deleteExpense = useMutation({
+    mutationFn: () => expensesApi.delete(expense!.id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['expenses', expense!.groupId] });
+      queryClient.invalidateQueries({ queryKey: ['balances', expense!.groupId] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['analytics'] });
+      toast.success('Expense deleted');
+      onDeleted();
+    },
+    onError: (err: any) => toast.error(err?.response?.data?.message ?? 'Failed to delete expense'),
+  });
+
   if (!expense) return null;
 
   const displayedCategory = isEditing ? category : expense.category;
-  const canEdit = isAdmin || expense.paidById === currentUserId;
+  const canEdit = isAdmin || expense.createdById === currentUserId || expense.paidById === currentUserId;
   const categoryStyle = CAT[displayedCategory] ?? CAT.MISCELLANEOUS;
   const dateLabel = new Date(expense.date).toLocaleDateString('en-IN', {
     day: 'numeric', month: 'long', year: 'numeric',
@@ -409,7 +428,12 @@ function ExpenseDetailsModal({ expense, currentUserId, isAdmin, onClose, onUpdat
       setError('Description is required');
       return;
     }
-    updateExpense.mutate({ expenseId: expense.id, groupId: expense.groupId, description: description.trim(), category, date });
+    const parsedAmount = Number(amount);
+    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+      setError('Enter an amount greater than zero');
+      return;
+    }
+    updateExpense.mutate({ expenseId: expense.id, groupId: expense.groupId, description: description.trim(), amount: parsedAmount, category, date });
   }
 
   return (
@@ -432,7 +456,7 @@ function ExpenseDetailsModal({ expense, currentUserId, isAdmin, onClose, onUpdat
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M15.232 5.232l3.536 3.536M4 20l4.5-1 10.268-10.268a2.5 2.5 0 00-3.536-3.536L4.964 15.464 4 20z" />
                 </svg>
               </button>}
-              {!isEditing && <button type="button" disabled title="Delete is not available yet" aria-label="Delete expense (not available yet)" className="w-8 h-8 rounded-full border border-red-100 bg-red-50 text-red-300 flex items-center justify-center cursor-not-allowed">
+              {!isEditing && canEdit && <button type="button" onClick={() => { if (confirm(`Delete \"${expense.description}\"?`)) deleteExpense.mutate(); }} disabled={deleteExpense.isPending} title="Delete expense" aria-label="Delete expense" className="w-8 h-8 rounded-full border border-red-100 bg-red-50 text-red-600 hover:bg-red-100 disabled:opacity-50 flex items-center justify-center">
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M4 7h16M10 11v6m4-6v6M5 7l1 13h12l1-13M9 7V4h6v3" />
                 </svg>
@@ -456,6 +480,11 @@ function ExpenseDetailsModal({ expense, currentUserId, isAdmin, onClose, onUpdat
               </label>
               {error && <p className="text-xs text-red-500">{error}</p>}
               <label className="flex flex-col gap-1 text-xs font-semibold text-gray-500">
+                Amount
+                <input type="number" min="0.01" step="0.01" value={amount} onChange={(event) => { setAmount(event.target.value); setError(''); }} className="px-3 py-2.5 rounded-xl border border-gray-200 text-sm font-normal text-gray-900 focus:outline-none focus:ring-2 focus:ring-teal-500" />
+              </label>
+              <p className="text-xs text-gray-500">Split amounts will be recalculated using the existing split method.</p>
+              <label className="flex flex-col gap-1 text-xs font-semibold text-gray-500">
                 Category
                 <select value={category} onChange={(event) => setCategory(event.target.value as ExpenseCategory)} className="px-3 py-2.5 rounded-xl border border-gray-200 text-sm font-normal text-gray-700 focus:outline-none focus:ring-2 focus:ring-teal-500">
                   {CATS.map((item) => <option key={item} value={item}>{fmtLabel(item)}</option>)}
@@ -477,6 +506,10 @@ function ExpenseDetailsModal({ expense, currentUserId, isAdmin, onClose, onUpdat
             <div>
               <p className="text-xs text-gray-400">Paid by</p>
               <p className="mt-0.5 font-medium text-gray-800 truncate">{expense.paidBy?.name ?? 'Unknown'}</p>
+            </div>
+            <div>
+              <p className="text-xs text-gray-400">Added by</p>
+              <p className="mt-0.5 font-medium text-gray-800 truncate">{expense.createdBy?.name ?? 'Unknown'}</p>
             </div>
             <div>
               <p className="text-xs text-gray-400">Date</p>
@@ -1414,6 +1447,7 @@ export default function GroupDetailPage() {
         isAdmin={isAdmin}
         onClose={() => setSelectedExpense(null)}
         onUpdated={(changes) => setSelectedExpense((current) => current ? { ...current, ...changes } : current)}
+        onDeleted={() => setSelectedExpense(null)}
       />
 
       <div className="max-w-6xl mx-auto flex flex-col gap-3 sm:gap-4">
