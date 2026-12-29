@@ -27,6 +27,7 @@ export class ExpensesService {
     const expense = await prisma.expense.create({
       data: {
         groupId:     input.groupId,
+        createdById: userId,
         paidById,
         amount:      input.amount,
         description: input.description,
@@ -45,7 +46,7 @@ export class ExpensesService {
           })),
         },
       },
-      include: { paidBy: { select: { id: true, name: true } }, splits: true },
+      include: { createdBy: { select: { id: true, name: true } }, paidBy: { select: { id: true, name: true } }, splits: true },
     });
 
     emitToGroup(input.groupId, 'expense:created', expense);
@@ -112,6 +113,7 @@ export class ExpensesService {
       prisma.expense.findMany({
         where,
         include: {
+          createdBy: { select: { id: true, name: true } },
           paidBy: { select: { id: true, name: true, avatarUrl: true } },
           splits: { include: { user: { select: { id: true, name: true, avatarUrl: true } } } },
         },
@@ -129,6 +131,7 @@ export class ExpensesService {
     const expense = await prisma.expense.findUnique({
       where:   { id: expenseId },
       include: {
+        createdBy: { select: { id: true, name: true } },
         paidBy: { select: { id: true, name: true, avatarUrl: true } },
         splits: { include: { user: { select: { id: true, name: true, avatarUrl: true } } } },
         group:  { select: { id: true, name: true } },
@@ -150,37 +153,73 @@ export class ExpensesService {
       where: { groupId_userId: { groupId: expense.groupId, userId } },
       select: { role: true },
     });
-    if (expense.paidById !== userId && member?.role !== 'ADMIN') {
-      throw new AppError(403, 'Only the payer or a group admin can edit this expense');
+    if (expense.createdById !== userId && expense.paidById !== userId && member?.role !== 'ADMIN') {
+      throw new AppError(403, 'Only the creator, payer, or a group admin can edit this expense');
     }
 
-    const updated = await prisma.expense.update({
-      where: { id: expenseId },
-      data: {
-        description: input.description,
-        notes:       input.notes,
-        category:    input.category,
-        customTag:   input.customTag,
-        date:        input.date,
-      },
-    });
+    const amount = input.amount ?? Number(expense.amount);
+    const splitType = input.splitType ?? expense.splits[0]?.splitType;
+    const splitInput = input.splits ?? expense.splits.map((split) => ({
+      userId: split.userId,
+      amount: Number(split.amount),
+      percentage: split.percentage == null ? undefined : Number(split.percentage),
+      shares: split.shares ?? undefined,
+    }));
+    const recalculating = input.amount !== undefined || input.splits !== undefined || input.splitType !== undefined;
+    const requestedPayerId = input.paidByUserId ?? expense.paidById;
+    if (requestedPayerId !== expense.paidById) {
+      const payer = await prisma.groupMember.findUnique({ where: { groupId_userId: { groupId: expense.groupId, userId: requestedPayerId } } });
+      if (!payer) throw new AppError(400, 'Selected payer is not a member of this group');
+    }
+
+    let updated;
+    if (recalculating) {
+      if (!splitType || splitInput.length === 0) throw new AppError(400, 'Expense has no split details to recalculate');
+      let adjustedSplits = splitInput;
+      if (input.amount !== undefined && input.splits === undefined && splitType === 'EXACT') {
+        adjustedSplits = splitInput.map((split) => ({ ...split, amount: Number(((split.amount! / Number(expense.amount)) * amount).toFixed(2)) }));
+        const roundedTotal = adjustedSplits.reduce((sum, split) => sum + (split.amount ?? 0), 0);
+        adjustedSplits[0].amount = Number((adjustedSplits[0].amount! + amount - roundedTotal).toFixed(2));
+      }
+      const memberIds = await prisma.groupMember.findMany({
+        where: { groupId: expense.groupId, userId: { in: adjustedSplits.map((split) => split.userId) } },
+        select: { userId: true },
+      });
+      if (memberIds.length !== adjustedSplits.length) throw new AppError(400, 'All split participants must be members of this group');
+      const computedSplits = computeSplits(amount, splitType, adjustedSplits);
+      const paidState = new Map(expense.splits.map((split) => [split.userId, split.isPaid]));
+      updated = await prisma.$transaction(async (tx) => {
+        await tx.expense.update({
+          where: { id: expenseId },
+          data: { amount, paidById: requestedPayerId, description: input.description, notes: input.notes, category: input.category, customTag: input.customTag, date: input.date, isRecurring: input.isRecurring },
+        });
+        await tx.expenseSplit.deleteMany({ where: { expenseId } });
+        await tx.expenseSplit.createMany({ data: computedSplits.map((split) => ({
+          expenseId, userId: split.userId, amount: split.amount, splitType,
+          percentage: split.percentage, shares: split.shares, isPaid: paidState.get(split.userId) ?? false,
+        })) });
+        return tx.expense.findUniqueOrThrow({
+          where: { id: expenseId },
+          include: { createdBy: { select: { id: true, name: true } }, paidBy: { select: { id: true, name: true, avatarUrl: true } }, splits: { include: { user: { select: { id: true, name: true, avatarUrl: true } } } }, group: { select: { id: true, name: true } } },
+        });
+      });
+    } else {
+      updated = await prisma.expense.update({
+        where: { id: expenseId },
+        data: { paidById: requestedPayerId, description: input.description, notes: input.notes, category: input.category, customTag: input.customTag, date: input.date, isRecurring: input.isRecurring },
+        include: { createdBy: { select: { id: true, name: true } }, paidBy: { select: { id: true, name: true, avatarUrl: true } }, splits: true },
+      });
+    }
 
     emitToGroup(expense.groupId, 'expense:updated', updated);
-
-    // Notify other members involved in the splits (fire and forget)
     const splitUserIds = expense.splits.map((s) => s.userId).filter((id) => id !== userId);
     prisma.user.findUnique({ where: { id: userId }, select: { name: true } }).then((editor) =>
-      Promise.all(splitUserIds.map((uid) =>
-        notificationsService.create({
-          userId: uid,
-          type:   'EXPENSE_EDITED',
-          title:  'Expense updated',
-          body:   `"${expense.description}" in ${expense.group?.name} was updated by ${editor?.name}`,
-          data:   { groupId: expense.groupId },
-        })
-      ))
+      Promise.all(splitUserIds.map((uid) => notificationsService.create({
+        userId: uid, type: 'EXPENSE_EDITED', title: 'Expense updated',
+        body: `"${updated.description}" in ${expense.group?.name} was updated by ${editor?.name}`,
+        data: { groupId: expense.groupId },
+      })))
     ).catch(() => {});
-
     return updated;
   }
 
@@ -191,7 +230,7 @@ export class ExpensesService {
       where: { groupId_userId: { groupId: expense.groupId, userId } },
     });
     const isAdmin = member?.role === 'ADMIN';
-    if (expense.paidById !== userId && !isAdmin) {
+    if (expense.createdById !== userId && expense.paidById !== userId && !isAdmin) {
       throw new AppError(403, 'Insufficient permissions to delete this expense');
     }
 

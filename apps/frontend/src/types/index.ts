@@ -43,6 +43,7 @@ export interface Expense {
   id:          string;
   groupId:     string;
   paidById:    string;
+  createdById: string;
   amount:      number;
   description: string;
   notes?:      string;
@@ -52,6 +53,7 @@ export interface Expense {
   isRecurring: boolean;
   createdAt:   string;
   paidBy:      UserSummary;
+  createdBy:   UserSummary;
   splits:      ExpenseSplit[];
   group?:      { id: string; name: string };
 }

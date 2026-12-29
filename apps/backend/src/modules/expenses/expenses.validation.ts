@@ -22,7 +22,10 @@ export const createExpenseSchema = z.object({
   splits:       z.array(splitEntrySchema).min(1),
 });
 
-export const updateExpenseSchema = createExpenseSchema.partial().omit({ groupId: true });
+export const updateExpenseSchema = createExpenseSchema.partial().omit({ groupId: true }).extend({
+  amount: z.number().positive().optional(),
+  splits: z.array(splitEntrySchema).min(1).optional(),
+});
 
 export const expenseFiltersSchema = z.object({
   page:      z.coerce.number().int().min(1).default(1),
