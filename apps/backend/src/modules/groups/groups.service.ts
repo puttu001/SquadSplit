@@ -99,6 +99,15 @@ export class GroupsService {
 
   async removeMember(groupId: string, adminId: string, targetUserId: string) {
     await this.assertAdmin(groupId, adminId);
+    const member = await prisma.groupMember.findUnique({
+      where: { groupId_userId: { groupId, userId: targetUserId } },
+      select: { role: true },
+    });
+    if (!member) throw new AppError(404, 'Member not found in this group');
+    if (member.role === 'ADMIN') {
+      const admins = await prisma.groupMember.count({ where: { groupId, role: 'ADMIN' } });
+      if (admins === 1) throw new AppError(400, 'Assign another admin before removing the last admin');
+    }
     const group = await prisma.group.findUnique({ where: { id: groupId }, select: { name: true } });
     await prisma.groupMember.delete({
       where: { groupId_userId: { groupId, userId: targetUserId } },

@@ -15,22 +15,22 @@ import type { Expense, ExpenseCategory } from '@/types';
 
 // ─── Category config ──────────────────────────────────────────────────────────
 const CAT: Record<ExpenseCategory, { bg: string; color: string; path: string }> = {
-  FOOD:          { bg: 'bg-orange-100', color: 'text-orange-600', path: 'M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z' },
-  GROCERY:       { bg: 'bg-green-100',  color: 'text-green-600',  path: 'M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z' },
-  TRAVEL:        { bg: 'bg-blue-100',   color: 'text-blue-600',   path: 'M12 19l9 2-9-18-9 18 9-2zm0 0v-8' },
-  PETROL_FUEL:   { bg: 'bg-yellow-100', color: 'text-yellow-600', path: 'M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3' },
+  FOOD:          { bg: 'bg-orange-100', color: 'text-orange-600', path: 'M12 8a4 4 0 100 8 4 4 0 000-8zM3 12a9 9 0 1018 0 9 9 0 00-18 0zM2 2v5a2 2 0 002 2h1V2M4 9v13m16-20v20m0-20c-2 2-3 4-3 7h3' },
+  GROCERY:       { bg: 'bg-green-100',  color: 'text-green-600',  path: 'M5 8h14l1 13H4L5 8zm2 0 2-5m8 5-2-5M4 12h16' },
+  TRAVEL:        { bg: 'bg-blue-100',   color: 'text-blue-600',   path: 'M5 17h14l1-8a2 2 0 00-2-2H6a2 2 0 00-2 2l1 8zm0 0v3m14-3v3M7 20h2m6 0h2M4 12h16M7 7V4h10v3M7 14h.01M17 14h.01' },
+  PETROL_FUEL:   { bg: 'bg-yellow-100', color: 'text-yellow-600', path: 'M5 21V4a2 2 0 012-2h7a2 2 0 012 2v17M5 21h11M8 6h5v5H8zM16 8h1l2 2v7a2 2 0 01-4 0v-3' },
   RENT:          { bg: 'bg-purple-100', color: 'text-purple-600', path: 'M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6' },
-  UTILITIES:     { bg: 'bg-teal-100',   color: 'text-teal-600',   path: 'M13 10V3L4 14h7v7l9-11h-7z' },
+  UTILITIES:     { bg: 'bg-teal-100',   color: 'text-teal-600',   path: 'M9 2v6m6-6v6M5 8h14v3a7 7 0 01-14 0V8zm7 10v4m-4 0h8' },
   ELECTRICITY:   { bg: 'bg-yellow-100', color: 'text-yellow-600', path: 'M13 10V3L4 14h7v7l9-11h-7z' },
   INTERNET:      { bg: 'bg-indigo-100', color: 'text-indigo-600', path: 'M8.111 16.404a5.5 5.5 0 017.778 0M12 20h.01m-7.08-7.071c3.904-3.905 10.236-3.905 14.14 0M1.394 9.393c5.857-5.857 15.355-5.857 21.213 0' },
   SHOPPING:      { bg: 'bg-pink-100',   color: 'text-pink-600',   path: 'M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z' },
-  ENTERTAINMENT: { bg: 'bg-purple-100', color: 'text-purple-600', path: 'M7 4v16M17 4v16M3 8h4m10 0h4M3 12h18M3 16h4m10 0h4M4 20h16a1 1 0 001-1V5a1 1 0 00-1-1H4a1 1 0 00-1 1v14a1 1 0 001 1z' },
-  MEDICAL:       { bg: 'bg-red-100',    color: 'text-red-600',    path: 'M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z' },
-  EDUCATION:     { bg: 'bg-blue-100',   color: 'text-blue-600',   path: 'M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253' },
+  ENTERTAINMENT: { bg: 'bg-purple-100', color: 'text-purple-600', path: 'M4 5a2 2 0 012-2h12a2 2 0 012 2v14a2 2 0 01-2 2H6a2 2 0 01-2-2V5zm4 0v2m0 4v2m0 4v2m8-14v2m0 4v2m0 4v2' },
+  MEDICAL:       { bg: 'bg-red-100',    color: 'text-red-600',    path: 'M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7V3z' },
+  EDUCATION:     { bg: 'bg-blue-100',   color: 'text-blue-600',   path: 'M2 9l10-5 10 5-10 5L2 9zm4 2v5c3 3 9 3 12 0v-5m4-2v7' },
   PARTY:         { bg: 'bg-pink-100',   color: 'text-pink-600',   path: 'M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z' },
   GIFTS:         { bg: 'bg-rose-100',   color: 'text-rose-600',   path: 'M12 8v13m0-13V6a2 2 0 112 2h-2zm0 0V5.5A2.5 2.5 0 109.5 8H12zm-7 4h14M5 12a2 2 0 110-4h14a2 2 0 110 4M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7' },
-  SUBSCRIPTION:  { bg: 'bg-gray-100',   color: 'text-gray-600',   path: 'M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6 6 0 10-12 0v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9' },
-  MISCELLANEOUS: { bg: 'bg-gray-100',   color: 'text-gray-600',   path: 'M5 12h.01M12 12h.01M19 12h.01M6 12a1 1 0 11-2 0 1 1 0 012 0zm7 0a1 1 0 11-2 0 1 1 0 012 0zm7 0a1 1 0 11-2 0 1 1 0 012 0z' },
+  SUBSCRIPTION:  { bg: 'bg-gray-100',   color: 'text-gray-600',   path: 'M20 7v5h-5M4 17v-5h5m-4-3a8 8 0 0113-2l2 2M4 15l2 2a8 8 0 0013-2' },
+  MISCELLANEOUS: { bg: 'bg-gray-100',   color: 'text-gray-600',   path: 'M6 2h9l4 4v16H6a2 2 0 01-2-2V4a2 2 0 012-2zm9 0v5h5M8 11h8M8 15h8M8 19h5' },
 };
 
 function CategoryIcon({ category, size = 'md' }: { category: ExpenseCategory; size?: 'sm' | 'md' }) {
@@ -359,8 +359,10 @@ function AddExpenseModal({
   );
 }
 
-function ExpenseDetailsModal({ expense, onClose, onUpdated }: {
+function ExpenseDetailsModal({ expense, currentUserId, isAdmin, onClose, onUpdated }: {
   expense: Expense | null;
+  currentUserId: string;
+  isAdmin: boolean;
   onClose: () => void;
   onUpdated: (changes: Partial<Expense>) => void;
 }) {
@@ -395,6 +397,7 @@ function ExpenseDetailsModal({ expense, onClose, onUpdated }: {
   if (!expense) return null;
 
   const displayedCategory = isEditing ? category : expense.category;
+  const canEdit = isAdmin || expense.paidById === currentUserId;
   const categoryStyle = CAT[displayedCategory] ?? CAT.MISCELLANEOUS;
   const dateLabel = new Date(expense.date).toLocaleDateString('en-IN', {
     day: 'numeric', month: 'long', year: 'numeric',
@@ -424,7 +427,7 @@ function ExpenseDetailsModal({ expense, onClose, onUpdated }: {
               <p className="text-[10px] font-semibold text-gray-500 uppercase tracking-wide truncate">{fmtLabel(displayedCategory)}</p>
             </div>
             <div className="flex items-center gap-1 shrink-0">
-              {!isEditing && <button type="button" onClick={() => setIsEditing(true)} title="Edit expense" aria-label="Edit expense" className="w-8 h-8 rounded-full border border-gray-200 bg-white text-gray-500 hover:bg-gray-50 flex items-center justify-center">
+              {!isEditing && canEdit && <button type="button" onClick={() => setIsEditing(true)} title="Edit expense" aria-label="Edit expense" className="w-8 h-8 rounded-full border border-gray-200 bg-white text-gray-500 hover:bg-gray-50 flex items-center justify-center">
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M15.232 5.232l3.536 3.536M4 20l4.5-1 10.268-10.268a2.5 2.5 0 00-3.536-3.536L4.964 15.464 4 20z" />
                 </svg>
@@ -671,12 +674,15 @@ function InviteModal({
 
 // ─── Members Modal ────────────────────────────────────────────────────────────
 function MembersModal({
-  open, onClose, members, currentUserId,
+  open, onClose, members, currentUserId, isAdmin, onRemoveMember, removingUserId,
 }: {
   open:          boolean;
   onClose:       () => void;
   members:       { id: string; userId: string; role: string; user: { id: string; name: string; avatarUrl?: string } }[];
   currentUserId: string;
+  isAdmin:       boolean;
+  onRemoveMember: (userId: string, name: string) => void;
+  removingUserId: string | null;
 }) {
   if (!open) return null;
   return (
@@ -694,7 +700,7 @@ function MembersModal({
         <div className="overflow-y-auto p-4 flex flex-col divide-y divide-gray-50">
           {members.map((m) => {
             const isYou   = m.userId === currentUserId;
-            const isAdmin = m.role === 'ADMIN';
+            const isMemberAdmin = m.role === 'ADMIN';
             return (
               <div key={m.id} className="flex items-center gap-3 py-3">
                 <Avatar name={m.user.name} src={m.user.avatarUrl} size="sm" />
@@ -702,8 +708,19 @@ function MembersModal({
                   <p className="text-sm font-medium text-gray-900 truncate">
                     {m.user.name}{isYou ? <span className="text-gray-400 font-normal"> (You)</span> : ''}
                   </p>
-                  {isAdmin && <p className="text-xs text-teal-600 font-medium">Admin</p>}
+                  {isMemberAdmin && <p className="text-xs text-teal-600 font-medium">Admin</p>}
                 </div>
+                {isAdmin && !isYou && (
+                  <button
+                    type="button"
+                    disabled={removingUserId === m.userId}
+                    onClick={() => onRemoveMember(m.userId, m.user.name)}
+                    className="shrink-0 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"
+                    aria-label={`Remove ${m.user.name} from group`}
+                  >
+                    {removingUserId === m.userId ? 'Removing…' : 'Remove'}
+                  </button>
+                )}
               </div>
             );
           })}
@@ -869,7 +886,7 @@ function EditGroupModal({
 
 // ─── More Options Modal ───────────────────────────────────────────────────────
 function MoreOptionsModal({
-  open, onClose, isAdmin, isSettled, onLeave, onArchive, onEdit, onToggleSettle,
+  open, onClose, isAdmin, isSettled, onLeave, onArchive, onEdit, onManageMembers, onToggleSettle,
 }: {
   open:           boolean;
   onClose:        () => void;
@@ -878,6 +895,7 @@ function MoreOptionsModal({
   onLeave:        () => void;
   onArchive:      () => void;
   onEdit:         () => void;
+  onManageMembers: () => void;
   onToggleSettle: () => void;
 }) {
   if (!open) return null;
@@ -897,6 +915,18 @@ function MoreOptionsModal({
             </svg>
             Edit Group{!isAdmin && <span className="ml-auto text-[10px] text-gray-400">Admin only</span>}
           </button>
+
+          {isAdmin && (
+            <button
+              className="flex items-center gap-3 w-full px-4 py-3.5 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+              onClick={onManageMembers}
+            >
+              <svg className="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
+              </svg>
+              Manage Members
+            </button>
+          )}
 
           {/* Settle Up — admin only */}
           <button
@@ -1313,6 +1343,18 @@ export default function GroupDetailPage() {
     onError: () => toast.error('Failed to update group status'),
   });
 
+  const removeMember = useMutation({
+    mutationFn: (userId: string) => groupsApi.removeMember(groupId, userId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['group', groupId] });
+      queryClient.invalidateQueries({ queryKey: ['groups'] });
+      queryClient.invalidateQueries({ queryKey: ['balances', groupId] });
+      queryClient.invalidateQueries({ queryKey: ['expenses', groupId] });
+      toast.success('Member removed from group');
+    },
+    onError: (err: any) => toast.error(err?.response?.data?.message ?? 'Failed to remove member'),
+  });
+
   if (loadingGroup) {
     return (
       <div className="flex flex-col gap-4 max-w-6xl mx-auto animate-pulse">
@@ -1362,12 +1404,14 @@ export default function GroupDetailPage() {
       {/* Modals */}
       <AddExpenseModal    open={showAddExpense}  onClose={() => setShowAddExpense(false)}  groupId={groupId} members={members} />
       <InviteModal        open={showInvite}      onClose={() => setShowInvite(false)}      inviteCode={group.inviteCode} groupId={groupId} memberUserIds={members.map((m) => m.userId)} />
-      <MembersModal       open={showMembers}     onClose={() => setShowMembers(false)}     members={members} currentUserId={currentUserId} />
+      <MembersModal       open={showMembers}     onClose={() => setShowMembers(false)}     members={members} currentUserId={currentUserId} isAdmin={isAdmin} onRemoveMember={(userId, name) => { if (confirm(`Remove ${name} from this group?`)) removeMember.mutate(userId); }} removingUserId={removeMember.isPending ? removeMember.variables ?? null : null} />
       <SimplifiedViewModal open={showSimplified} onClose={() => setShowSimplified(false)}  balancesData={balancesData} members={members} currentUserId={currentUserId} />
-      <MoreOptionsModal   open={showMore}        onClose={() => setShowMore(false)}        isAdmin={isAdmin} isSettled={isSettled} onLeave={() => leaveGroup.mutate()} onArchive={() => archiveGroup.mutate()} onEdit={() => { setShowMore(false); setShowEdit(true); }} onToggleSettle={() => toggleSettle.mutate()} />
+      <MoreOptionsModal   open={showMore}        onClose={() => setShowMore(false)}        isAdmin={isAdmin} isSettled={isSettled} onLeave={() => leaveGroup.mutate()} onArchive={() => archiveGroup.mutate()} onEdit={() => { setShowMore(false); setShowEdit(true); }} onManageMembers={() => { setShowMore(false); setShowMembers(true); }} onToggleSettle={() => toggleSettle.mutate()} />
       <EditGroupModal     open={showEdit}        onClose={() => setShowEdit(false)}        group={group} />
       <ExpenseDetailsModal
         expense={selectedExpense}
+        currentUserId={currentUserId}
+        isAdmin={isAdmin}
         onClose={() => setSelectedExpense(null)}
         onUpdated={(changes) => setSelectedExpense((current) => current ? { ...current, ...changes } : current)}
       />

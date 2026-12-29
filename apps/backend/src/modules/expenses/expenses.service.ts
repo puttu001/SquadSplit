@@ -146,7 +146,13 @@ export class ExpensesService {
 
   async updateExpense(expenseId: string, userId: string, input: UpdateExpenseInput) {
     const expense = await this.getExpenseById(expenseId, userId);
-    if (expense.paidById !== userId) throw new AppError(403, 'Only the payer can edit this expense');
+    const member = await prisma.groupMember.findUnique({
+      where: { groupId_userId: { groupId: expense.groupId, userId } },
+      select: { role: true },
+    });
+    if (expense.paidById !== userId && member?.role !== 'ADMIN') {
+      throw new AppError(403, 'Only the payer or a group admin can edit this expense');
+    }
 
     const updated = await prisma.expense.update({
       where: { id: expenseId },
